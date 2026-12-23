@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Santa 2026</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mountains of Christmas for festive titles, Inter for clean UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mountains+of+Christmas:wght@700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for celebratory reveal -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- SheetJS for real .xlsx Excel reading, creating & appending -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase Compat SDKs for real-time multi-phone sync -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    
+    <style>
+        /* Custom Theme & Variables */
+        :root {
+            --pine-dark: #071d16;
+            --pine-mid: #0d3227;
+            --pine-light: #164e3e;
+            --gold-bright: #fcd34d;
+            --gold-mid: #d97706;
+            --crimson: #b91c1c;
+            --crimson-bright: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top center, #134234 0%, #0a261d 45%, #04120e 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .font-festive {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+
+        .font-serif-luxury {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Background ambient fairy light glow */
+        .ambient-glow {
+            position: fixed;
+            width: 50vw;
+            height: 50vw;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.16;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Falling Snow Canvas */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Frosted Glassmorphism */
+        .glass-panel {
+            background: rgba(13, 50, 39, 0.45);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(252, 211, 77, 0.22);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        /* Gift Box Card Styling */
+        .gift-card {
+            background: linear-gradient(145deg, rgba(185, 28, 28, 0.85), rgba(127, 29, 29, 0.92));
+            border: 1px solid rgba(252, 211, 77, 0.45);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(217, 119, 6, 0.15);
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .gift-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 14px;
+            height: 100%;
+            background: linear-gradient(90deg, #d97706, #fde68a, #d97706);
+            opacity: 0.78;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .gift-card::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+            width: 100%;
+            height: 12px;
+            background: linear-gradient(180deg, #d97706, #fde68a, #d97706);
+            opacity: 0.72;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .gift-card:hover {
+            transform: translateY(-6px) scale(1.04) rotate(-0.8deg);
+            box-shadow: 0 18px 35px -5px rgba(0, 0, 0, 0.65), 0 0 25px rgba(252, 211, 77, 0.45);
+            border-color: #fde68a;
+        }
+
+        .gift-card:active {
+            transform: scale(0.97);
+        }
+
+        /* Alternating emerald gift boxes for visual variety */
+        .gift-card.emerald {
+            background: linear-gradient(145deg, rgba(16, 110, 82, 0.9), rgba(6, 78, 59, 0.95));
+        }
+
+        /* Name badge sitting cleanly on top of the ribbon intersection */
+        .gift-label {
+            position: relative;
+            z-index: 10;
+            background: rgba(7, 29, 22, 0.88);
+            border: 1px solid rgba(252, 211, 77, 0.55);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Numbered Bauble Styling */
+        .bauble-btn {
+            background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b 70%, #450a0a 100%);
+            border: 2px solid rgba(252, 211, 77, 0.65);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.35);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+
+        .bauble-btn::before {
+            /* Gold ornament cap */
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 18px;
+            height: 10px;
+            border-radius: 4px 4px 1px 1px;
+            background: linear-gradient(90deg, #b45309, #fde68a, #b45309);
+            border: 1px solid rgba(0, 0, 0, 0.3);
+        }
+
+        .bauble-btn.gold-bauble {
+            background: radial-gradient(circle at 30% 30%, #fde68a, #d97706 70%, #78350f 100%);
+            color: #1f1404;
+        }
+
+        .bauble-btn.green-bauble {
+            background: radial-gradient(circle at 30% 30%, #34d399, #047857 70%, #022c22 100%);
+        }
+
+        .bauble-btn:hover {
+            transform: translateY(-6px) scale(1.1) rotate(5deg);
+            box-shadow: 0 16px 28px rgba(0, 0, 0, 0.55), 0 0 22px rgba(252, 211, 77, 0.6);
+        }
+
+        /* Typewriter Cursor */
+        .typing-cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.05em;
+            background-color: var(--gold-bright);
+            margin-left: 4px;
+            vertical-align: middle;
+            animation: blink 0.8s infinite;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* Screen transitions */
+        .screen {
+            transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .screen.hidden-screen {
+            opacity: 0;
+            transform: translateY(20px) scale(0.98);
+            pointer-events: none;
+            position: absolute;
+            width: 100%;
+            top: 0;
+            left: 0;
+            visibility: hidden;
+        }
+
+        /* Shaking Gift Box Unwrapping Animation */
+        @keyframes gift-shake {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            15% { transform: scale(1.08) rotate(-8deg); }
+            30% { transform: scale(1.1) rotate(8deg); }
+            45% { transform: scale(1.12) rotate(-10deg); }
+            60% { transform: scale(1.14) rotate(10deg); }
+            75% { transform: scale(1.16) rotate(-6deg); }
+            90% { transform: scale(1.18) rotate(4deg); }
+        }
+
+        .animate-unwrap {
+            animation: gift-shake 1.2s ease-in-out forwards;
+        }
+
+        /* Reveal Golden Glow Pulse */
+        @keyframes golden-pulse {
+            0%, 100% { box-shadow: 0 0 25px rgba(252, 211, 77, 0.35), inset 0 0 20px rgba(252, 211, 77, 0.15); }
+            50% { box-shadow: 0 0 55px rgba(252, 211, 77, 0.65), inset 0 0 35px rgba(252, 211, 77, 0.25); }
+        }
+
+        .reveal-card {
+            animation: golden-pulse 3s ease-in-out infinite;
+        }
+
+        /* Twinkling lights strip at top */
+        .fairy-lights {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            padding: 0 10px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .bulb {
+            width: 10px;
+            height: 14px;
+            border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+            animation: twinkle 2s infinite alternate;
+        }
+
+        .bulb:nth-child(4n+1) { background: #fcd34d; box-shadow: 0 2px 14px #fcd34d; animation-delay: 0s; }
+        .bulb:nth-child(4n+2) { background: #ef4444; box-shadow: 0 2px 14px #ef4444; animation-delay: 0.5s; }
+        .bulb:nth-child(4n+3) { background: #34d399; box-shadow: 0 2px 14px #34d399; animation-delay: 1s; }
+        .bulb:nth-child(4n+4) { background: #60a5fa; box-shadow: 0 2px 14px #60a5fa; animation-delay: 1.5s; }
+
+        @keyframes twinkle {
+            0% { opacity: 0.45; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+
+        /* Decorative Christmas Tree Glow & Twinkle */
+        .christmas-tree-corner {
+            position: fixed;
+            top: 22px;
+            width: 85px;
+            height: auto;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0.92;
+            filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.35));
+            transition: opacity 0.3s ease;
+        }
+
+        .christmas-tree-corner.left {
+            left: 10px;
+        }
+
+        .christmas-tree-corner.right {
+            right: 10px;
+            transform: scaleX(-1);
+        }
+
+        @media (min-width: 768px) {
+            .christmas-tree-corner {
+                top: 28px;
+                width: 120px;
+            }
+            .christmas-tree-corner.left {
+                left: 24px;
+            }
+            .christmas-tree-corner.right {
+                right: 24px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .christmas-tree-corner {
+                top: 18px;
+                width: 60px;
+                opacity: 0.8;
+            }
+        }
+
+        .tree-star {
+            transform-origin: 50px 14px;
+            animation: star-pulse 2.2s ease-in-out infinite alternate;
+        }
+
+        @keyframes star-pulse {
+            0% { transform: scale(0.92) rotate(-3deg); filter: drop-shadow(0 0 4px #fde68a); }
+            100% { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 0 12px #fcd34d); }
+        }
+
+        @media (min-width: 768px) {
+            .christmas-tree-bg {
+                width: 310px;
+                right: 2%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .christmas-tree-bg {
+                width: 170px;
+                opacity: 0.55;
+            }
+        }
+
+        .tree-star {
+            transform-origin: 100px 26px;
+            animation: star-pulse 2.2s ease-in-out infinite alternate;
+        }
+
+        @keyframes star-pulse {
+            0% { transform: scale(0.92) rotate(-3deg); filter: drop-shadow(0 0 6px #fde68a); }
+            100% { transform: scale(1.12) rotate(3deg); filter: drop-shadow(0 0 18px #fcd34d); }
+        }
+
+        .tree-light {
+            animation: twinkle 1.8s infinite alternate;
+        }
+        .tree-light:nth-child(2n) { animation-delay: 0.6s; }
+        .tree-light:nth-child(3n) { animation-delay: 1.2s; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-400 selection:text-emerald-950">
+
+    <!-- Ambient Glows -->
+    <div class="ambient-glow bg-amber-400 -top-20 left-1/4"></div>
+    <div class="ambient-glow bg-red-600 bottom-0 right-10"></div>
+
+    <!-- Falling Snow Canvas -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Small Glowing Christmas Tree: Upper Left Corner -->
+    <div class="christmas-tree-corner left" aria-hidden="true">
+        <svg viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+            <rect x="43" y="106" width="14" height="18" rx="2" fill="#5c3a21"/>
+            <path d="M50 56 L12 108 L88 108 Z" fill="url(#treeGradBottomL)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M50 36 L18 82 L82 82 Z" fill="url(#treeGradMidL)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M50 16 L25 56 L75 56 Z" fill="url(#treeGradTopL)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <circle cx="44" cy="36" r="2.8" fill="#ef4444" class="tree-light"/>
+            <circle cx="58" cy="44" r="2.8" fill="#fcd34d" class="tree-light"/>
+            <circle cx="36" cy="66" r="3" fill="#fcd34d" class="tree-light"/>
+            <circle cx="64" cy="68" r="3" fill="#60a5fa" class="tree-light"/>
+            <circle cx="50" cy="76" r="2.6" fill="#ef4444" class="tree-light"/>
+            <circle cx="28" cy="96" r="3.2" fill="#60a5fa" class="tree-light"/>
+            <circle cx="50" cy="92" r="3.2" fill="#fcd34d" class="tree-light"/>
+            <circle cx="72" cy="98" r="3.2" fill="#ef4444" class="tree-light"/>
+            <g class="tree-star">
+                <polygon points="50,4 53,11 60,12 55,16 56,23 50,19 44,23 45,16 40,12 47,11" fill="#fde68a" stroke="#d97706" stroke-width="1"/>
+            </g>
+            <defs>
+                <linearGradient id="treeGradTopL" x1="50" y1="16" x2="50" y2="56" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#10b981"/><stop offset="1" stop-color="#047857"/>
+                </linearGradient>
+                <linearGradient id="treeGradMidL" x1="50" y1="36" x2="50" y2="82" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#059669"/><stop offset="1" stop-color="#065f46"/>
+                </linearGradient>
+                <linearGradient id="treeGradBottomL" x1="50" y1="56" x2="50" y2="108" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#047857"/><stop offset="1" stop-color="#022c22"/>
+                </linearGradient>
+            </defs>
+        </svg>
+    </div>
+
+    <!-- Small Glowing Christmas Tree: Upper Right Corner -->
+    <div class="christmas-tree-corner right" aria-hidden="true">
+        <svg viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+            <rect x="43" y="106" width="14" height="18" rx="2" fill="#5c3a21"/>
+            <path d="M50 56 L12 108 L88 108 Z" fill="url(#treeGradBottomR)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M50 36 L18 82 L82 82 Z" fill="url(#treeGradMidR)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M50 16 L25 56 L75 56 Z" fill="url(#treeGradTopR)" stroke="#064e3b" stroke-width="1.5" stroke-linejoin="round"/>
+            <circle cx="44" cy="36" r="2.8" fill="#fcd34d" class="tree-light"/>
+            <circle cx="58" cy="44" r="2.8" fill="#ef4444" class="tree-light"/>
+            <circle cx="36" cy="66" r="3" fill="#60a5fa" class="tree-light"/>
+            <circle cx="64" cy="68" r="3" fill="#fcd34d" class="tree-light"/>
+            <circle cx="50" cy="76" r="2.6" fill="#34d399" class="tree-light"/>
+            <circle cx="28" cy="96" r="3.2" fill="#ef4444" class="tree-light"/>
+            <circle cx="50" cy="92" r="3.2" fill="#fcd34d" class="tree-light"/>
+            <circle cx="72" cy="98" r="3.2" fill="#60a5fa" class="tree-light"/>
+            <g class="tree-star">
+                <polygon points="50,4 53,11 60,12 55,16 56,23 50,19 44,23 45,16 40,12 47,11" fill="#fde68a" stroke="#d97706" stroke-width="1"/>
+            </g>
+            <defs>
+                <linearGradient id="treeGradTopR" x1="50" y1="16" x2="50" y2="56" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#10b981"/><stop offset="1" stop-color="#047857"/>
+                </linearGradient>
+                <linearGradient id="treeGradMidR" x1="50" y1="36" x2="50" y2="82" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#059669"/><stop offset="1" stop-color="#065f46"/>
+                </linearGradient>
+                <linearGradient id="treeGradBottomR" x1="50" y1="56" x2="50" y2="108" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#047857"/><stop offset="1" stop-color="#022c22"/>
+                </linearGradient>
+            </defs>
+        </svg>
+    </div>
+
+    <!-- Festive Fairy Lights -->
+    <div class="fairy-lights" aria-hidden="true">
+        <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+        <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+        <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+        <div class="bulb hidden sm:block"></div><div class="bulb hidden sm:block"></div>
+        <div class="bulb hidden md:block"></div><div class="bulb hidden md:block"></div>
+        <div class="bulb hidden md:block"></div><div class="bulb hidden md:block"></div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="relative z-10 flex-grow w-full max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-16 flex flex-col justify-center">
+        
+        <!-- Header -->
+        <header class="text-center mb-8 sm:mb-10">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-200 text-xs sm:text-sm font-medium tracking-wider uppercase mb-3 shadow-sm">
+                <span>✨</span> Holiday Gift Exchange <span>✨</span>
+            </div>
+            <h1 class="font-festive text-5xl sm:text-6xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]">
+                Secret Santa 2026
+            </h1>
+            <p id="header-subtitle" class="mt-2 text-emerald-100/85 text-sm sm:text-base max-w-md mx-auto">
+                Pick your gift box to begin
+            </p>
+        </header>
+
+        <!-- Dynamic Screens Wrapper -->
+        <div class="relative w-full min-h-[420px]">
+
+            <!-- SCREEN 1: Select Your Name -->
+            <section id="screen-names" class="screen glass-panel rounded-3xl p-5 sm:p-8">
+                <div class="flex items-center justify-between mb-6 pb-3 border-b border-amber-300/20">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">🎁</span>
+                        <h2 class="text-lg sm:text-xl font-semibold text-amber-100">Who are you?</h2>
+                    </div>
+                    <span id="remaining-count-badge" class="text-xs sm:text-sm font-medium px-3 py-1 rounded-full bg-emerald-950/70 border border-amber-300/30 text-amber-200">
+                        17 remaining
+                    </span>
+                </div>
+
+                <div id="names-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- SCREEN 2: Choose Your Number -->
+            <section id="screen-numbers" class="screen hidden-screen glass-panel rounded-3xl p-6 sm:p-10 text-center">
+                <button id="back-to-names-btn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-emerald-200/80 hover:text-amber-200 transition mb-4 px-3 py-1.5 rounded-full hover:bg-white/5">
+                    ← Not you? Go back
+                </button>
+
+                <p class="text-amber-300/90 text-sm sm:text-base font-medium mb-1">
+                    Hello, <span id="selected-user-name" class="text-white font-bold underline decoration-amber-400/60 underline-offset-4"></span>!
+                </p>
+
+                <h2 class="font-festive text-4xl sm:text-5xl md:text-6xl text-amber-100 mb-8 min-h-[1.3em] flex items-center justify-center">
+                    <span id="typewriter-text"></span><span class="typing-cursor" aria-hidden="true"></span>
+                </h2>
+
+                <div id="numbers-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-5 sm:gap-6 max-w-3xl mx-auto pt-2">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- TRANSITION: Unwrapping Animation -->
+            <section id="screen-unwrap" class="screen hidden-screen glass-panel rounded-3xl p-10 sm:p-14 flex flex-col items-center justify-center text-center min-h-[380px]">
+                <div class="text-8xl sm:text-9xl animate-unwrap select-none drop-shadow-2xl">
+                    🎁
+                </div>
+                <p class="mt-6 font-serif-luxury italic text-xl sm:text-2xl text-amber-200 tracking-wide">
+                    Unwrapping your Secret Santa...
+                </p>
+            </section>
+
+            <!-- SCREEN 3: The Reveal -->
+            <section id="screen-reveal" class="screen hidden-screen glass-panel rounded-3xl p-6 sm:p-10 text-center max-w-xl mx-auto">
+                <div class="mb-4 text-5xl sm:text-6xl select-none">🎄</div>
+                <p class="uppercase tracking-[0.22em] text-xs sm:text-sm text-amber-300/90 font-semibold mb-3">
+                    Your Secret Santa is
+                </p>
+
+                <div class="reveal-card rounded-2xl bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 p-[2px] my-6">
+                    <div class="rounded-[14px] bg-gradient-to-b from-emerald-950/95 to-[#061812] py-8 px-6">
+                        <div id="revealed-santa-name" class="font-serif-luxury text-4xl sm:text-5xl md:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-yellow-200 to-amber-400 drop-shadow">
+                            —
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-emerald-100/80 text-sm mb-8">
+                    Remember who you got! Keep it a secret until the exchange. 🤫
+                </p>
+
+                <button id="done-btn" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-red-600 via-red-500 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-semibold text-base sm:text-lg shadow-[0_10px_25px_rgba(185,28,28,0.45)] border border-amber-300/40 transition transform hover:-translate-y-0.5 active:scale-95">
+                    Done &amp; Pass to Next Person ✨
+                </button>
+            </section>
+
+            <!-- SCREEN 4: All Done -->
+            <section id="screen-complete" class="screen hidden-screen glass-panel rounded-3xl p-8 sm:p-12 text-center max-w-xl mx-auto">
+                <div class="text-7xl mb-4 animate-bounce">🎅</div>
+                <h2 class="font-festive text-5xl sm:text-6xl text-amber-300 mb-3">
+                    All Done! Merry Christmas!
+                </h2>
+                <p class="text-emerald-100/85 text-base sm:text-lg leading-relaxed mb-6">
+                    Everyone has picked their Secret Santa! May your holiday season be filled with joy, laughter, and wonderful gifts.
+                </p>
+                <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-950/70 border border-amber-300/30 text-amber-200 text-sm font-medium">
+                    🎄 17 / 17 Completed 🎄
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Subtle Footer with Hidden Admin Trigger (tap tree 5 times) -->
+    <footer class="relative z-10 text-center pb-6 text-emerald-200/45 text-xs select-none">
+        <span id="admin-tree-trigger" class="cursor-pointer inline-block px-2 py-1 hover:text-emerald-200/70 transition" title="Secret Santa 2026">
+            🎄
+        </span>
+        Made with holiday cheer for Secret Santa 2026
+    </footer>
+
+    <!-- HIDDEN ORGANIZER ADMIN MODAL (Ctrl+Shift+L or tap tree 5x) -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 border border-amber-400/50 text-left relative">
+            <button id="close-admin-btn" class="absolute top-4 right-4 text-emerald-200/70 hover:text-white text-xl leading-none px-2 py-1">
+                &times;
+            </button>
+            <div class="flex items-center gap-2.5 mb-2">
+                <span class="text-2xl">🔐</span>
+                <h3 class="text-xl font-bold text-amber-200">Organizer Controls</h3>
+            </div>
+            <p class="text-sm text-emerald-100/80 mb-5">
+                Live progress: <strong id="admin-progress" class="text-amber-300">0 / 17</strong> draws completed.
+            </p>
+
+            <!-- Live Draws Table -->
+            <div class="max-h-48 overflow-y-auto mb-5 rounded-xl border border-amber-300/20 bg-emerald-950/60">
+                <table class="w-full text-left text-xs text-emerald-100">
+                    <thead class="bg-emerald-900/80 text-amber-200 sticky top-0">
+                        <tr>
+                            <th class="py-2 px-3">Participant</th>
+                            <th class="py-2 px-2 text-center">#</th>
+                            <th class="py-2 px-3">Secret Santa</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-log-body" class="divide-y divide-amber-300/10">
+                        <tr>
+                            <td colspan="3" class="py-3 px-3 text-center text-emerald-200/50">No draws yet</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="space-y-3">
+                <button id="link-file-btn" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-emerald-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+                    <span>🔗</span> Link Local Excel (.xlsx) File (Live Sync)
+                </button>
+                <div id="linked-file-status" class="hidden text-xs text-amber-200 bg-emerald-950/70 border border-amber-300/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <span class="truncate">Linked: <strong id="linked-file-name"></strong></span>
+                    <button id="sync-from-file-btn" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 font-semibold transition">
+                        🔄 Sync Now
+                    </button>
+                </div>
+                <button id="download-csv-btn" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+                    <span>📊</span> Download Excel Sheet (.xlsx)
+                </button>
+                <button id="copy-log-btn" class="w-full py-3 px-4 rounded-xl bg-blue-900/60 hover:bg-blue-800/80 border border-blue-400/40 text-blue-100 font-medium text-sm flex items-center justify-center gap-2 transition">
+                    <span>📋</span> Copy Log for Excel / Google Sheets
+                </button>
+                <button id="reset-game-btn" class="w-full py-3 px-4 rounded-xl bg-red-900/60 hover:bg-red-800/80 border border-red-400/40 text-red-100 font-medium text-sm transition">
+                    🔄 Reset Entire Game
+                </button>
+            </div>
+
+            <div id="reset-confirm-box" class="hidden mt-4 p-4 rounded-xl bg-red-950/90 border border-red-500/50">
+                <p class="text-xs text-red-100 mb-3">Are you sure? This will clear all saved results and generate brand new random pairings.</p>
+                <div class="flex gap-2">
+                    <button id="confirm-reset-yes" class="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Yes, Reset</button>
+                    <button id="confirm-reset-no" class="flex-1 py-2 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-100 text-xs font-medium">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // =========================================================================
+            // 1. PARTICIPANTS & STATE CONFIGURATION
+            // =========================================================================
+            const PARTICIPANTS = [
+                "Fr. Youhanna",
+                "Reem",
+                "Mikha",
+                "Jonathan",
+                "Seham",
+                "Shady",
+                "Monica Emad",
+                "Paula",
+                "Adel",
+                "Amira",
+                "Bisho",
+                "Miray",
+                "Monica Ashraf",
+                "Amir",
+                "Mary",
+                "George",
+                "Pierre"
+            ];
+
+            const STORAGE_KEY = "secret_santa_2026_state";
+
+            // =========================================================================
+            // 1b. FIREBASE REALTIME DATABASE CONFIG
+            // =========================================================================
+            const firebaseConfig = {
+                apiKey: "AIzaSyDfOigEcZ0SCo3Pv4Cmr5V-eY3ErRXgvdc",
+                authDomain: "secret-santa-5006e.firebaseapp.com",
+                databaseURL: "https://secret-santa-5006e-default-rtdb.firebaseio.com",
+                projectId: "secret-santa-5006e",
+                storageBucket: "secret-santa-5006e.firebasestorage.app",
+                messagingSenderId: "901632554141",
+                appId: "1:901632554141:web:c96e731e49fa2302cf9074"
+            };
+            firebase.initializeApp(firebaseConfig);
+            const dbRef = firebase.database().ref("secretSanta2026");
+
+            // Firebase keys cannot contain ".", "#", "$", "/", "[", or "]"
+            // Encode/decode assignment keys so "Fr. Youhanna" works cleanly everywhere
+            function encodeAssignmentsForFirebase(assignments) {
+                const encoded = {};
+                Object.keys(assignments || {}).forEach((k) => {
+                    const safeKey = k
+                        .replace(/\./g, "__DOT__")
+                        .replace(/#/g, "__HASH__")
+                        .replace(/\$/g, "__DOLLAR__")
+                        .replace(/\//g, "__SLASH__")
+                        .replace(/\[/g, "__LBRACK__")
+                        .replace(/\]/g, "__RBRACK__");
+                    encoded[safeKey] = assignments[k];
+                });
+                return encoded;
+            }
+
+            function decodeAssignmentsFromFirebase(assignments) {
+                const decoded = {};
+                Object.keys(assignments || {}).forEach((k) => {
+                    const origKey = k
+                        .replace(/__DOT__/g, ".")
+                        .replace(/__HASH__/g, "#")
+                        .replace(/__DOLLAR__/g, "$")
+                        .replace(/__SLASH__/g, "/")
+                        .replace(/__LBRACK__/g, "[")
+                        .replace(/__RBRACK__/g, "]");
+                    decoded[origKey] = assignments[k];
+                });
+                return decoded;
+            }
+
+            function toFirebasePayload(s) {
+                return {
+                    remainingNames: s.remainingNames || [],
+                    remainingNumbers: s.remainingNumbers || [],
+                    assignments: encodeAssignmentsForFirebase(s.assignments),
+                    log: s.log || []
+                };
+            }
+
+            let state = null;
+            let currentParticipant = null;
+            let currentChosenNumber = null;
+            let typewriterTimer = null;
+            let linkedFileHandle = null;
+            // =========================================================================
+            // 2. DOM REFERENCES
+            // =========================================================================
+            const screens = {
+                names: document.getElementById("screen-names"),
+                numbers: document.getElementById("screen-numbers"),
+                unwrap: document.getElementById("screen-unwrap"),
+                reveal: document.getElementById("screen-reveal"),
+                complete: document.getElementById("screen-complete")
+            };
+
+            const headerSubtitle = document.getElementById("header-subtitle");
+            const remainingBadge = document.getElementById("remaining-count-badge");
+            const namesGrid = document.getElementById("names-grid");
+            const numbersGrid = document.getElementById("numbers-grid");
+            const selectedUserNameEl = document.getElementById("selected-user-name");
+            const typewriterTextEl = document.getElementById("typewriter-text");
+            const revealedSantaNameEl = document.getElementById("revealed-santa-name");
+
+            // =========================================================================
+            // 3. STATE MANAGEMENT & DERANGEMENT (No duplicates, no self-match)
+            // =========================================================================
+            function makeDerangement(items) {
+                const fixedPairs = {
+                    "Bisho": "Adel",
+                    "Monica Ashraf": "Bisho"
+                };
+
+                const fixedGivers = new Set(Object.keys(fixedPairs));
+                const fixedReceivers = new Set(Object.values(fixedPairs));
+
+                const freeGivers = items.filter((n) => !fixedGivers.has(n));
+                const freeReceivers = items.filter((n) => !fixedReceivers.has(n));
+
+                while (true) {
+                    // Fisher-Yates shuffle for all remaining participants
+                    for (let i = freeReceivers.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [freeReceivers[i], freeReceivers[j]] = [freeReceivers[j], freeReceivers[i]];
+                    }
+                    if (freeGivers.every((name, idx) => name !== freeReceivers[idx])) {
+                        const result = {};
+                        Object.keys(fixedPairs).forEach((giver) => {
+                            result[giver] = fixedPairs[giver];
+                        });
+                        freeGivers.forEach((giver, idx) => {
+                            result[giver] = freeReceivers[idx];
+                        });
+                        return result;
+                    }
+                }
+            }
+
+            function initState() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && Array.isArray(parsed.remainingNames) && parsed.assignments) {
+                            return parsed;
+                        }
+                    }
+                } catch (err) {
+                    console.warn("Could not read saved state, starting fresh.", err);
+                }
+
+                const assignments = makeDerangement(PARTICIPANTS);
+
+                const freshState = {
+                    remainingNames: PARTICIPANTS.slice(),
+                    remainingNumbers: Array.from({ length: PARTICIPANTS.length }, (_, i) => i + 1),
+                    assignments: assignments,
+                    log: []
+                };
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
+                } catch (err) {
+                    console.warn("Could not save initial state.", err);
+                }
+
+                return freshState;
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (err) {
+                    console.warn("Could not persist state.", err);
+                }
+                dbRef.set(toFirebasePayload(state)).catch((err) => {
+                    console.warn("Firebase sync error:", err);
+                });
+            }
+
+            function showScreen(screenKey) {
+                Object.keys(screens).forEach(key => {
+                    if (key === screenKey) {
+                        screens[key].classList.remove("hidden-screen");
+                    } else {
+                        screens[key].classList.add("hidden-screen");
+                    }
+                });
+            }
+
+            // =========================================================================
+            // 4. CONTINUOUS TYPEWRITER EFFECT (Loops infinitely)
+            // =========================================================================
+            function runTypewriter(text) {
+                if (typewriterTimer) {
+                    clearTimeout(typewriterTimer);
+                    clearInterval(typewriterTimer);
+                }
+                typewriterTextEl.textContent = "";
+                let idx = 0;
+                let isDeleting = false;
+
+                function tick() {
+                    if (!isDeleting) {
+                        idx++;
+                        typewriterTextEl.textContent = text.slice(0, idx);
+                        if (idx === text.length) {
+                            isDeleting = true;
+                            typewriterTimer = setTimeout(tick, 1400); // Pause when fully typed
+                            return;
+                        }
+                        typewriterTimer = setTimeout(tick, 85);
+                    } else {
+                        idx--;
+                        typewriterTextEl.textContent = text.slice(0, idx);
+                        if (idx === 0) {
+                            isDeleting = false;
+                            typewriterTimer = setTimeout(tick, 450); // Pause before retyping
+                            return;
+                        }
+                        typewriterTimer = setTimeout(tick, 45);
+                    }
+                }
+
+                tick();
+            }
+
+            // =========================================================================
+            // 5. RENDERING FUNCTIONS
+            // =========================================================================
+            function renderNames() {
+                namesGrid.innerHTML = "";
+                const count = state.remainingNames.length;
+                remainingBadge.textContent = `${count} remaining`;
+
+                if (count === 0) {
+                    headerSubtitle.textContent = "Every gift box has been opened!";
+                    showScreen("complete");
+                    return;
+                }
+
+                headerSubtitle.textContent = "Pick your gift box to begin";
+
+                state.remainingNames.forEach((name, index) => {
+                    const btn = document.createElement("button");
+                    btn.className = `gift-card ${index % 2 === 1 ? "emerald" : ""} rounded-2xl p-5 sm:p-6 flex items-center justify-center min-h-[104px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-300`;
+                    btn.innerHTML = `
+                        <span class="gift-label px-3 py-1.5 rounded-lg text-amber-100 font-semibold text-sm sm:text-base tracking-wide break-words text-center">
+                            ${name}
+                        </span>
+                    `;
+                    btn.addEventListener("click", () => selectName(name));
+                    namesGrid.appendChild(btn);
+                });
+            }
+
+            function renderNumbers() {
+                numbersGrid.innerHTML = "";
+                const colorClasses = ["", "gold-bauble", "green-bauble"];
+
+                state.remainingNumbers.forEach((num, idx) => {
+                    const btn = document.createElement("button");
+                    const colorClass = colorClasses[idx % colorClasses.length];
+                    btn.className = `bauble-btn ${colorClass} w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full flex items-center justify-center text-xl sm:text-2xl font-bold text-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-300`;
+                    btn.textContent = num;
+                    btn.addEventListener("click", () => selectNumber(num));
+                    numbersGrid.appendChild(btn);
+                });
+            }
+
+            // =========================================================================
+            // 6. USER INTERACTION FLOW
+            // =========================================================================
+            function selectName(name) {
+                currentParticipant = name;
+                selectedUserNameEl.textContent = name;
+                renderNumbers();
+                showScreen("numbers");
+                setTimeout(() => runTypewriter("Choose your Number"), 200);
+            }
+
+            function selectNumber(num) {
+                if (!currentParticipant) return;
+                currentChosenNumber = num;
+
+                // Show festive unwrapping animation
+                showScreen("unwrap");
+
+                setTimeout(() => {
+                    const assignedSanta = state.assignments[currentParticipant];
+                    revealedSantaNameEl.textContent = assignedSanta;
+                    showScreen("reveal");
+                    fireConfetti();
+                }, 1300);
+            }
+
+            function completeCurrentDraw() {
+                if (!currentParticipant || currentChosenNumber === null) {
+                    renderNames();
+                    showScreen(state.remainingNames.length > 0 ? "names" : "complete");
+                    return;
+                }
+
+                const participant = currentParticipant;
+                const chosenNum = currentChosenNumber;
+                const assignedSanta = state.assignments[participant];
+
+                // Clear temporary selection immediately
+                currentParticipant = null;
+                currentChosenNumber = null;
+
+                // Permanently record in hidden log (avoid duplicates)
+                if (!Array.isArray(state.log)) state.log = [];
+                if (!state.log.some(entry => entry.participant === participant)) {
+                    state.log.push({
+                        participant: participant,
+                        number: chosenNum,
+                        secretSanta: assignedSanta
+                    });
+                }
+
+                // Remove the chosen name and number from the site
+                state.remainingNames = (state.remainingNames || []).filter(name => name !== participant);
+                state.remainingNumbers = (state.remainingNumbers || []).filter(num => num !== chosenNum);
+
+                // Save updated state to localStorage and Firebase
+                try {
+                    saveState();
+                } catch (err) {
+                    console.warn("Could not save state:", err);
+                }
+
+                // Return to home page (or complete screen if all done)
+                renderNames();
+                if (state.remainingNames.length > 0) {
+                    showScreen("names");
+                } else {
+                    showScreen("complete");
+                }
+
+                // Auto-write to linked local Excel file if connected
+                try {
+                    writeLogToLinkedFile();
+                } catch (err) {
+                    console.warn("Linked file write error:", err);
+                }
+
+                // If everyone has finished (17/17) and no file is linked, automatically download the final .xlsx
+                if (state.remainingNames.length === 0 && !linkedFileHandle) {
+                    try {
+                        downloadExcelFile();
+                    } catch (err) {
+                        console.warn("Auto Excel download error:", err);
+                    }
+                }
+            }
+
+            document.getElementById("back-to-names-btn").addEventListener("click", () => {
+                currentParticipant = null;
+                showScreen("names");
+            });
+
+            document.getElementById("done-btn").addEventListener("click", completeCurrentDraw);
+
+            // =========================================================================
+            // 7. CONFETTI BURST ON REVEAL
+            // =========================================================================
+            function fireConfetti() {
+                if (typeof confetti !== "function") return;
+                const colors = ["#fcd34d", "#ef4444", "#10b981", "#ffffff"];
+                confetti({
+                    particleCount: 90,
+                    spread: 75,
+                    origin: { y: 0.6 },
+                    colors
+                });
+                setTimeout(() => {
+                    confetti({
+                        particleCount: 45,
+                        angle: 60,
+                        spread: 55,
+                        origin: { x: 0, y: 0.65 },
+                        colors
+                    });
+                    confetti({
+                        particleCount: 45,
+                        angle: 120,
+                        spread: 55,
+                        origin: { x: 1, y: 0.65 },
+                        colors
+                    });
+                }, 250);
+            }
+
+            // =========================================================================
+            // 8. DISCREET ORGANIZER ADMIN MODAL (Ctrl+Shift+L or tap tree 5x)
+            // =========================================================================
+            const adminModal = document.getElementById("admin-modal");
+            const adminProgress = document.getElementById("admin-progress");
+            const resetConfirmBox = document.getElementById("reset-confirm-box");
+
+            function openAdminModal() {
+                adminProgress.textContent = `${state.log.length} / ${PARTICIPANTS.length}`;
+                const adminLogBody = document.getElementById("admin-log-body");
+                if (state.log.length === 0) {
+                    adminLogBody.innerHTML = `<tr><td colspan="3" class="py-3 px-3 text-center text-emerald-200/50">No draws yet</td></tr>`;
+                } else {
+                    adminLogBody.innerHTML = state.log.map(entry => `
+                        <tr class="hover:bg-white/5">
+                            <td class="py-2 px-3 font-medium text-white">${entry.participant}</td>
+                            <td class="py-2 px-2 text-center text-amber-300 font-semibold">${entry.number}</td>
+                            <td class="py-2 px-3 text-emerald-200">${entry.secretSanta}</td>
+                        </tr>
+                    `).join("");
+                }
+                resetConfirmBox.classList.add("hidden");
+                adminModal.classList.remove("hidden");
+                adminModal.classList.add("flex");
+            }
+
+            function closeAdminModal() {
+                adminModal.classList.add("hidden");
+                adminModal.classList.remove("flex");
+            }
+
+            document.getElementById("close-admin-btn").addEventListener("click", closeAdminModal);
+            adminModal.addEventListener("click", (e) => {
+                if (e.target === adminModal) closeAdminModal();
+            });
+
+            // Keyboard shortcut: Ctrl+Shift+L
+            document.addEventListener("keydown", (e) => {
+                if (e.ctrlKey && e.shiftKey && (e.key === "L" || e.key === "l")) {
+                    e.preventDefault();
+                    openAdminModal();
+                }
+            });
+
+            // Mobile/Touch shortcut: Tap the small tree icon in the footer 5 times quickly
+            let treeTapCount = 0;
+            let treeTapTimer = null;
+            document.getElementById("admin-tree-trigger").addEventListener("click", () => {
+                treeTapCount++;
+                clearTimeout(treeTapTimer);
+                if (treeTapCount >= 5) {
+                    treeTapCount = 0;
+                    openAdminModal();
+                } else {
+                    treeTapTimer = setTimeout(() => { treeTapCount = 0; }, 1600);
+                }
+            });
+
+            // Download real .xlsx Excel sheet
+            function downloadExcelFile() {
+                if (typeof XLSX === "undefined") return;
+                const rows = [
+                    ["Participant Name", "Chosen Number", "Assigned Secret Santa"],
+                    ...state.log.map(entry => [entry.participant, entry.number, entry.secretSanta])
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                ws["!cols"] = [{ wch: 24 }, { wch: 16 }, { wch: 24 }];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Secret Santa Log");
+                XLSX.writeFile(wb, "Secret_Santa_2026_Log.xlsx");
+            }
+
+            document.getElementById("download-csv-btn").addEventListener("click", downloadExcelFile);
+
+            // Simple Copy-to-Clipboard (paste directly into Excel / Google Sheets / Notes)
+            document.getElementById("copy-log-btn").addEventListener("click", () => {
+                const btn = document.getElementById("copy-log-btn");
+                const tsv = [
+                    "Participant Name\tChosen Number\tAssigned Secret Santa",
+                    ...state.log.map(entry => `${entry.participant}\t${entry.number}\t${entry.secretSanta}`)
+                ].join("\n");
+
+                const textarea = document.createElement("textarea");
+                textarea.value = tsv;
+                textarea.style.position = "fixed";
+                textarea.style.opacity = "0";
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand("copy");
+                    const original = btn.innerHTML;
+                    btn.innerHTML = "<span>✅</span> Copied! Paste into Excel";
+                    setTimeout(() => { btn.innerHTML = original; }, 2000);
+                } catch (err) {
+                    console.warn("Copy failed:", err);
+                }
+                document.body.removeChild(textarea);
+            });
+
+            // Live 2-way Excel (.xlsx) Sync using SheetJS + File System Access API
+            async function writeLogToLinkedFile() {
+                if (!linkedFileHandle || typeof XLSX === "undefined") return;
+                try {
+                    const rows = [
+                        ["Participant Name", "Chosen Number", "Assigned Secret Santa"],
+                        ...state.log.map(entry => [entry.participant, entry.number, entry.secretSanta])
+                    ];
+                    const ws = XLSX.utils.aoa_to_sheet(rows);
+                    ws["!cols"] = [{ wch: 24 }, { wch: 16 }, { wch: 24 }];
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Secret Santa Log");
+                    const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+
+                    const writable = await linkedFileHandle.createWritable();
+                    await writable.write(wbout);
+                    await writable.close();
+                } catch (err) {
+                    console.warn("Could not write to linked Excel file:", err);
+                }
+            }
+
+            async function syncStateFromLinkedFile() {
+                if (!linkedFileHandle || typeof XLSX === "undefined") return;
+                try {
+                    const file = await linkedFileHandle.getFile();
+                    const data = await file.arrayBuffer();
+                    const wb = XLSX.read(data, { type: "array" });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+                    const newLog = [];
+                    const usedNames = new Set();
+                    const usedNumbers = new Set();
+
+                    // Skip header row (index 0)
+                    for (let i = 1; i < rows.length; i++) {
+                        const row = rows[i];
+                        if (!row || !row[0]) continue;
+                        const participant = String(row[0]).trim();
+                        const num = Number(row[1]);
+                        const secretSanta = row[2] ? String(row[2]).trim() : (state.assignments[participant] || "");
+                        if (PARTICIPANTS.includes(participant) && !Number.isNaN(num)) {
+                            newLog.push({ participant, number: num, secretSanta });
+                            usedNames.add(participant);
+                            usedNumbers.add(num);
+                        }
+                    }
+
+                    state.log = newLog;
+                    state.remainingNames = PARTICIPANTS.filter(n => !usedNames.has(n));
+                    state.remainingNumbers = Array.from({ length: PARTICIPANTS.length }, (_, i) => i + 1)
+                        .filter(n => !usedNumbers.has(n));
+
+                    saveState();
+                    renderNames();
+                    openAdminModal();
+                } catch (err) {
+                    console.warn("Could not read linked Excel file:", err);
+                }
+            }
+
+            document.getElementById("link-file-btn").addEventListener("click", async () => {
+                if (!window.showSaveFilePicker) {
+                    const statusEl = document.getElementById("linked-file-status");
+                    statusEl.classList.remove("hidden");
+                    document.getElementById("linked-file-name").textContent = "Use Chrome or Edge for live .xlsx sync";
+                    return;
+                }
+                try {
+                    linkedFileHandle = await window.showSaveFilePicker({
+                        suggestedName: "Secret_Santa_2026_Log.xlsx",
+                        types: [{
+                            description: "Excel Workbook (.xlsx)",
+                            accept: {
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"]
+                            }
+                        }]
+                    });
+                    document.getElementById("linked-file-name").textContent = linkedFileHandle.name;
+                    document.getElementById("linked-file-status").classList.remove("hidden");
+
+                    // Immediately create/update the .xlsx file with the header & current rows
+                    await writeLogToLinkedFile();
+                } catch (err) {
+                    // User cancelled picker
+                }
+            });
+
+            document.getElementById("sync-from-file-btn").addEventListener("click", syncStateFromLinkedFile);
+
+            // Reset game confirmation flow
+            document.getElementById("reset-game-btn").addEventListener("click", () => {
+                resetConfirmBox.classList.remove("hidden");
+            });
+
+            document.getElementById("confirm-reset-no").addEventListener("click", () => {
+                resetConfirmBox.classList.add("hidden");
+            });
+
+            document.getElementById("confirm-reset-yes").addEventListener("click", () => {
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (err) {
+                    console.warn("Could not clear localStorage:", err);
+                }
+                currentParticipant = null;
+                currentChosenNumber = null;
+                state = initState();
+                dbRef.set(toFirebasePayload(state))
+                    .then(() => {
+                        renderNames();
+                        showScreen("names");
+                        closeAdminModal();
+                    })
+                    .catch((err) => {
+                        console.warn("Firebase reset error:", err);
+                        renderNames();
+                        showScreen("names");
+                        closeAdminModal();
+                    });
+                try {
+                    writeLogToLinkedFile();
+                } catch (err) {}
+            });
+
+            // =========================================================================
+            // 9. FALLING SNOW ANIMATION CANVAS
+            // =========================================================================
+            const snowCanvas = document.getElementById("snow-canvas");
+            const ctx = snowCanvas.getContext("2d");
+            let snowflakes = [];
+
+            function resizeSnowCanvas() {
+                snowCanvas.width = window.innerWidth;
+                snowCanvas.height = window.innerHeight;
+            }
+
+            function initSnowflakes() {
+                const count = Math.min(90, Math.floor(window.innerWidth / 15));
+                snowflakes = Array.from({ length: count }, () => ({
+                    x: Math.random() * snowCanvas.width,
+                    y: Math.random() * snowCanvas.height,
+                    radius: Math.random() * 2.5 + 1,
+                    speedY: Math.random() * 0.9 + 0.35,
+                    speedX: (Math.random() - 0.5) * 0.4,
+                    opacity: Math.random() * 0.6 + 0.25
+                }));
+            }
+
+            function animateSnow() {
+                ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+                for (let i = 0; i < snowflakes.length; i++) {
+                    const flake = snowflakes[i];
+                    ctx.beginPath();
+                    ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+                    ctx.fill();
+
+                    flake.y += flake.speedY;
+                    flake.x += flake.speedX;
+
+                    if (flake.y > snowCanvas.height + 5) {
+                        flake.y = -5;
+                        flake.x = Math.random() * snowCanvas.width;
+                    }
+                    if (flake.x > snowCanvas.width + 5) flake.x = -5;
+                    if (flake.x < -5) flake.x = snowCanvas.width + 5;
+                }
+                requestAnimationFrame(animateSnow);
+            }
+
+            window.addEventListener("resize", () => {
+                resizeSnowCanvas();
+                initSnowflakes();
+            });
+
+            // =========================================================================
+            // 10. INITIALIZE APPLICATION
+            // =========================================================================
+            window.addEventListener("load", () => {
+                resizeSnowCanvas();
+                initSnowflakes();
+                animateSnow();
+            });
+
+            state = initState();
+            renderNames();
+
+            // Real-time sync across all phones via Firebase
+            dbRef.on("value", (snapshot) => {
+                const data = snapshot.val();
+                if (data && data.assignments) {
+                    state = {
+                        remainingNames: Array.isArray(data.remainingNames) ? data.remainingNames : [],
+                        remainingNumbers: Array.isArray(data.remainingNumbers) ? data.remainingNumbers : [],
+                        assignments: decodeAssignmentsFromFirebase(data.assignments),
+                        log: Array.isArray(data.log) ? data.log : []
+                    };
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    } catch (err) {
+                        console.warn("Could not cache Firebase state.", err);
+                    }
+                    renderNames();
+                    if (!screens.numbers.classList.contains("hidden-screen")) {
+                        renderNumbers();
+                    }
+                    if (!adminModal.classList.contains("hidden")) {
+                        openAdminModal();
+                    }
+                } else {
+                    // First-time load: push initial state to Firebase
+                    dbRef.set(toFirebasePayload(state)).catch((err) => {
+                        console.warn("Firebase initial push error:", err);
+                    });
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
